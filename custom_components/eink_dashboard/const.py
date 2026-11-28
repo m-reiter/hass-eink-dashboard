@@ -142,6 +142,10 @@ def color_to_hex(c: int) -> str:
 
 
 DEFAULT_CARD_STYLE = "none"
+DEFAULT_ICON_STYLE_NORMAL = "outlined"
+"""Default waste row icon style for non-urgent entries."""
+DEFAULT_ICON_STYLE_URGENT = "filled"
+"""Default waste row icon style for urgent entries (<= 1 day)."""
 
 # Departures widget defaults.
 DEFAULT_MAX_TIMES = 3

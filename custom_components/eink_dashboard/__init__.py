@@ -80,6 +80,7 @@ from .http import EinkLayoutView, EinkPublicImageView
 from .render import resolve_widget_positions, widget_svg_size
 from .store import EinkDashboardStore
 from .svg_render import render_widget_svg
+from .waste_icons import inject_waste_icons
 from .widgets.week_calendar import week_calendar_entity_ids
 
 _LOGGER = logging.getLogger(__name__)
@@ -967,6 +968,7 @@ async def ws_render_widget(
     await _fetch_history(hass, [widget], config["states"])
     await _fetch_calendar_events(hass, [widget], config["states"])
     await _fetch_week_calendar_events(hass, [widget], config["states"])
+    inject_waste_icons(hass, [widget], config)
     try:
         svg = await hass.async_add_executor_job(
             render_widget_svg, widget, config
@@ -1040,6 +1042,8 @@ async def ws_render_widgets(
     # add overhead without parallelism gains under the GIL.  If any
     # widget fails the entire batch errors out -- partial results are
     # not returned.
+    inject_waste_icons(hass, widgets, config)
+
     def _render_all() -> list[str]:
         return [render_widget_svg(w, config) for w in widgets]
 

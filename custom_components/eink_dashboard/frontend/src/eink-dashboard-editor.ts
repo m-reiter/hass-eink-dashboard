@@ -178,6 +178,7 @@ export const WIDGET_TYPES: Record<string, WidgetTypeMeta> = {
       entries: [],
       layout: "list",
       show_all: false,
+      sort: "default",
       card_style: DEFAULT_CARD_STYLE,
     },
   },
@@ -1656,6 +1657,25 @@ export const SCHEMAS: Record<
           default: false,
           selector: { boolean: {} },
         },
+        {
+          name: "use_custom_icons",
+          default: false,
+          selector: { boolean: {} },
+        },
+        {
+          name: "sort",
+          default: "default",
+          selector: {
+            select: {
+              options: [
+                { value: "default", label: "Default (config order)" },
+                { value: "days", label: "Soonest first" },
+                { value: "alpha", label: "Alphabetical" },
+              ],
+              mode: "dropdown",
+            },
+          },
+        },
       ],
     },
     {
@@ -1680,6 +1700,34 @@ export const SCHEMAS: Record<
         cardBorderWidthSelector(),
         cardBorderRadiusSelector(),
         hideIconSelector(),
+        {
+          name: "icon_style_normal",
+          default: "outlined",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "outlined", label: "Outlined" },
+                { value: "filled", label: "Filled" },
+                { value: "none", label: "None" },
+              ],
+            },
+          },
+        },
+        {
+          name: "icon_style_urgent",
+          default: "filled",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "filled", label: "Filled" },
+                { value: "outlined", label: "Outlined" },
+                { value: "none", label: "None" },
+              ],
+            },
+          },
+        },
         dividerWidthSelector(),
         fontsSection([
           ["title", "Title"],
@@ -2602,6 +2650,18 @@ export const HELPERS: Record<string, string> = {
   list_header:
     "Header text above the rows. Leave empty to use the "
     + "entity state.",
+  use_custom_icons:
+    "Use each waste type's icon configured in the "
+    + "waste_collection_schedule integration (customize section "
+    + "of the source). Types without an icon keep the generic "
+    + "trash-can.",
+  sort:
+    "Row order: as configured, soonest collection first, or "
+    + "alphabetical by label.",
+  icon_style_normal:
+    "Icon circle style for entries more than a day away.",
+  icon_style_urgent:
+    "Icon circle style for entries due within a day.",
   header_icon:
     "Icon top right on the header row. Leave empty for none.",
   head_sign_strip_prefix:
@@ -2694,12 +2754,16 @@ export const LABELS: Record<string, string> = {
   row_height: "Max row height",
   layout: "Layout",
   show_all: "Show all upcoming dates",
+  sort: "Sort order",
   entries: "Entries",
   source: "Source attribute",
   separator: "List separator",
   list_header: "Header",
   header_icon: "Header icon",
   head_sign_strip_prefix: "Strip destination prefix",
+  use_custom_icons: "Use custom icons",
+  icon_style_normal: "Icon style (normal)",
+  icon_style_urgent: "Icon style (urgent)",
   time_format: "Time format",
   max_times: "Times per row",
   min_minutes: "Hide sooner than (min)",

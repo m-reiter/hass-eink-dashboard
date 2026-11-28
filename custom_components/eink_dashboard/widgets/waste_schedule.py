@@ -22,6 +22,8 @@ from ..const import (
     COLOR_BLACK,
     COLOR_GRAY,
     DEFAULT_CARD_STYLE,
+    DEFAULT_ICON_STYLE_NORMAL,
+    DEFAULT_ICON_STYLE_URGENT,
     DEFAULT_ROW_H,
     PADDING,
     DisplayConfig,
@@ -138,6 +140,13 @@ def _build_waste_schedule_context(
     show_all: bool = bool(widget.get("show_all", False))
     sort: str = widget.get("sort", "default")
     hide_icon: bool = bool(widget.get("hide_icon", False))
+    use_custom_icons: bool = bool(widget.get("use_custom_icons", False))
+    icon_style_normal: str = str(
+        widget.get("icon_style_normal", DEFAULT_ICON_STYLE_NORMAL)
+    )
+    icon_style_urgent: str = str(
+        widget.get("icon_style_urgent", DEFAULT_ICON_STYLE_URGENT)
+    )
     max_row_h = _max_row_height(widget, config)
     language: str = config.get("language", "en")
     states = config.get("states", {})
@@ -166,7 +175,7 @@ def _build_waste_schedule_context(
     # "custom_components.eink_dashboard.render.date" to control
     # the date returned here.
     today = _get_today()
-    visible: list[tuple[str, str, int]] = []
+    visible: list[tuple[str, str, int, str]] = []
     for entry in entries:
         attr_key = entry.get("attribute", "")
         label = entry.get("label") or attr_key
@@ -178,7 +187,7 @@ def _build_waste_schedule_context(
             continue
         if not show_all and days > 3:
             continue
-        visible.append((label, raw, days))
+        visible.append((label, raw, days, attr_key))
 
     if not visible:
         return empty_ctx
@@ -269,42 +278,63 @@ def _build_waste_schedule_context(
     lpad = m.padding if x_off == 0 else 0
     rpad = m.padding if r_inset == 0 else 0
 
-    # Build the trash-can icon SVG once; all entries share the
-    # same icon, only the circle fill/outline differs.
-    icon_sz = m.icon_inner
-    icon_svg = _mdi_svg_filter("trash-can", icon_sz)
+    # Per-row icons: when use_custom_icons is set, look up each
+    # waste type's icon from the integration's customization
+    # (injected into the render config by the render entry
+    # points); types without an entry keep the generic trash-can.
+    # Glyph size follows the circle style: a circle-less "none"
+    # style scales the glyph to the full icon diameter.
+    type_icons: dict = (
+        config.get("waste_icons", {}).get(entity_id, {})
+        if use_custom_icons
+        else {}
+    )
+    trash_icons = {
+        size: _mdi_svg_filter("trash-can", size)
+        for size in {m.icon_inner, m.icon_dia}
+    }
 
     rows: list[dict[str, object]] = []
-    for i, (label, raw, days) in enumerate(visible):
+    for i, (label, raw, days, attr_key) in enumerate(visible):
         date_str = _format_relative_date(days, raw, language)
         # Date text is always black; urgency is conveyed by the
         # icon fill/outline instead.
         date_fill = color_to_hex(COLOR_BLACK)
-        use_outline = days >= 2
+        urgent = days <= 1
+        icon_style = icon_style_urgent if urgent else icon_style_normal
+        icon_outline = icon_style == "outlined"
+        no_circle = icon_style == "none"
         # Outlined circles ignore icon_fill (macro uses white
         # fill + black stroke), but we still pass it correctly.
-        icon_fill = (
-            color_to_hex(COLOR_BLACK)
-            if days <= 1
-            else color_to_hex(COLOR_GRAY)
-        )
-        rows.append(
-            _row_context(
-                CardRow(
-                    y=content_y + i * row_h,
-                    primary=label,
-                    # Card layout: date as secondary (below primary).
-                    # List layout: date as right-aligned value.
-                    secondary=(date_str if layout == "card" else ""),
-                    value=("" if layout == "card" else date_str),
-                    icon_svg=icon_svg,
-                    icon_outline=use_outline,
-                    icon_fill=icon_fill,
-                    secondary_fill=date_fill,
-                    value_fill=date_fill,
-                )
+        icon_fill = color_to_hex(COLOR_BLACK if urgent else COLOR_GRAY)
+        icon_inner_sz = m.icon_dia if no_circle else m.icon_inner
+        custom = str(type_icons.get(attr_key) or "")
+        if custom:
+            icon_svg = _mdi_svg_filter(
+                custom.removeprefix("mdi:"), icon_inner_sz
+            )
+        else:
+            icon_svg = trash_icons[icon_inner_sz]
+        row_ctx = _row_context(
+            CardRow(
+                y=content_y + i * row_h,
+                primary=label,
+                # Card layout: date as secondary (below primary).
+                # List layout: date as right-aligned value.
+                secondary=(date_str if layout == "card" else ""),
+                value=("" if layout == "card" else date_str),
+                icon_svg=icon_svg,
+                icon_outline=icon_outline,
+                icon_fill=icon_fill,
+                icon_no_circle=no_circle,
+                secondary_fill=date_fill,
+                value_fill=date_fill,
             )
         )
+        # Extra row context (not a CardRow field): the glyph size
+        # consumed by the template's card_row icon_inner.
+        row_ctx["icon_inner_sz"] = icon_inner_sz
+        rows.append(row_ctx)
 
     return {
         "w": svg_w,

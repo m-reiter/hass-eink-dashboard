@@ -560,6 +560,15 @@ class WasteScheduleWidget(WidgetBase, ListFields, total=False):
     """``"list"`` or ``"card"``."""
     show_all: bool
     """Show every collection, not only the next one."""
+    use_custom_icons: bool
+    """Use each waste type's icon from the integration's
+    ``customize`` section (default: false = generic trash-can)."""
+    icon_style_normal: str
+    """Row icon circle style for non-urgent entries:
+    ``"outlined"`` (default), ``"filled"`` or ``"none"``."""
+    icon_style_urgent: str
+    """Row icon circle style for urgent entries (<= 1 day):
+    ``"filled"`` (default), ``"outlined"`` or ``"none"``."""
     hide_icon: bool
     """Suppress the row icons."""
 

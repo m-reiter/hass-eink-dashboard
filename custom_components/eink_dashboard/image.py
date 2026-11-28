@@ -62,6 +62,7 @@ from .const import (
 )
 from .push import async_push_image
 from .render import render_dashboard
+from .waste_icons import inject_waste_icons
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -253,6 +254,7 @@ class EinkDashboardImage(ImageEntity):
                     for_png=True,
                 )
                 widgets = self._resolve_templates(self._widgets)
+                inject_waste_icons(self.hass, widgets, config)
                 _LOGGER.debug(
                     "_async_refresh: rendering %d widgets at %dx%d",
                     len(widgets),

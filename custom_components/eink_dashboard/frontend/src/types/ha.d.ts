@@ -715,6 +715,26 @@ export interface WasteScheduleWidget extends WidgetBase {
    * row text at the left padding.  Default: false.
    */
   hide_icon?: boolean;
+  /**
+   * Use each waste type's icon from the integration's
+   * "customize" section (per-type icon config in the
+   * waste_collection_schedule integration).  Types without an
+   * icon keep the generic trash-can.  Default: false.
+   */
+  use_custom_icons?: boolean;
+  /** Sort order for the visible entries. */
+  sort?: "default" | "days" | "alpha";
+  /**
+   * Row icon circle style for non-urgent entries: "outlined"
+   * (default), "filled" or "none" (circle-less glyph).
+   */
+  icon_style_normal?: IconStyle;
+  /**
+   * Row icon circle style for urgent entries (1 day or less):
+   * "filled" (default), "outlined" or "none" (circle-less
+   * glyph).
+   */
+  icon_style_urgent?: IconStyle;
 }
 
 /**
