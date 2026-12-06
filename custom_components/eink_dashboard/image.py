@@ -21,7 +21,6 @@ import hashlib
 import io
 import logging
 import time
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.image import ImageEntity
@@ -30,13 +29,14 @@ from homeassistant.helpers.aiohttp_client import (
 )
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import (
-    async_track_time_interval,
+    async_track_point_in_time,
 )
 from homeassistant.helpers.template import Template, TemplateError
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
 if TYPE_CHECKING:
+    import datetime as dt
     from collections.abc import Callable
 
     from homeassistant.core import HomeAssistant
@@ -129,22 +129,52 @@ class EinkDashboardImage(ImageEntity):
         )
 
     async def async_added_to_hass(self) -> None:
-        """Schedule periodic refresh and render the first frame."""
-        interval = self._entry.options.get(
-            "update_interval", DEFAULT_UPDATE_INTERVAL
+        """Schedule grid-aligned refreshes and render the first frame.
+
+        The refresh fires on whole multiples of the update interval
+        on the epoch clock: 60 s updates land on full minutes,
+        1800 s on full/half hours, 3600 s on full hours — so with
+        minute-wise updates the dashboard content is always as of
+        the minute boundary.
+        """
+        self._interval = int(
+            self._entry.options.get("update_interval", DEFAULT_UPDATE_INTERVAL)
         )
         _LOGGER.debug(
             "async_added_to_hass: %s interval=%ds widgets=%d",
             self._entry.entry_id,
-            interval,
+            self._interval,
             len(self._widgets),
         )
-        self._unsub = async_track_time_interval(
-            self.hass,
-            self._async_refresh,
-            timedelta(seconds=interval),
-        )
+        self._schedule_next_refresh()
         await self._async_refresh(None)
+
+    def _schedule_next_refresh(self) -> None:
+        """Schedule the next refresh on the update-interval grid.
+
+        The next fire time is the first whole multiple of the
+        update interval that lies strictly in the future
+        (``floor(now / interval) + 1`` intervals since the epoch) —
+        no clamp needed, the boundary is always ahead.
+        """
+        now_ts = dt_util.utcnow().timestamp()
+        next_ts = (int(now_ts / self._interval) + 1) * self._interval
+        self._unsub = async_track_point_in_time(
+            self.hass,
+            self._aligned_refresh,
+            dt_util.utc_from_timestamp(next_ts),
+        )
+
+    async def _aligned_refresh(self, now: dt.datetime) -> None:
+        """Run one refresh on the grid, then schedule the next slot.
+
+        Reschedules in a ``finally`` block so a failing refresh
+        never takes the schedule down with it.
+        """
+        try:
+            await self._async_refresh(now)
+        finally:
+            self._schedule_next_refresh()
 
     async def async_will_remove_from_hass(self) -> None:
         """Cancel the periodic refresh subscription."""

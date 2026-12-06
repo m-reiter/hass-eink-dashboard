@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import datetime as dt
 import io
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -230,30 +229,35 @@ class TestEinkDashboardImage:
         await entity._async_refresh(None)
         entity.async_write_ha_state.assert_not_called()
 
-    async def test_added_to_hass_sets_up_interval(
-        self, hass: HomeAssistant, make_entity: Callable[..., Any]
-    ) -> None:
-        entity, _entry = make_entity()
-
-        unsub = MagicMock()
-        with patch(
-            "custom_components.eink_dashboard.image.async_track_time_interval",
-            return_value=unsub,
-        ) as mock_track:
-            await entity.async_added_to_hass()
-            mock_track.assert_called_once()
-            args = mock_track.call_args
-            assert args[0][0] is hass
-            assert args[0][2] == timedelta(seconds=DEFAULT_UPDATE_INTERVAL)
-
-    async def test_remove_from_hass_cancels_interval(
+    async def test_added_to_hass_sets_up_grid(
         self, make_entity: Callable[..., Any]
     ) -> None:
         entity, _entry = make_entity()
 
         unsub = MagicMock()
         with patch(
-            "custom_components.eink_dashboard.image.async_track_time_interval",
+            "custom_components.eink_dashboard.image.async_track_point_in_time",
+            return_value=unsub,
+        ) as mock_track:
+            await entity.async_added_to_hass()
+            mock_track.assert_called_once()
+            args = mock_track.call_args
+            assert args[0][0] is entity.hass
+            # The fire time is aligned to the interval grid: the
+            # next whole multiple of 60 s (a full minute).
+            fire = args[0][2]
+            assert fire.timestamp() % DEFAULT_UPDATE_INTERVAL == 0, (
+                f"not grid-aligned: {fire}"
+            )
+
+    async def test_remove_from_hass_cancels_grid(
+        self, make_entity: Callable[..., Any]
+    ) -> None:
+        entity, _entry = make_entity()
+
+        unsub = MagicMock()
+        with patch(
+            "custom_components.eink_dashboard.image.async_track_point_in_time",
             return_value=unsub,
         ):
             await entity.async_added_to_hass()
@@ -633,12 +637,13 @@ class TestEinkDashboardImage:
         )
 
         with patch(
-            "custom_components.eink_dashboard.image.async_track_time_interval",
+            "custom_components.eink_dashboard.image.async_track_point_in_time",
             return_value=MagicMock(),
         ) as mock_track:
             await entity.async_added_to_hass()
             args = mock_track.call_args
-            assert args[0][2] == timedelta(seconds=30)
+            fire = args[0][2]
+            assert fire.timestamp() % 30 == 0, f"not grid-aligned: {fire}"
 
     async def test_rotation_applied(
         self, make_entity: Callable[..., Any]
